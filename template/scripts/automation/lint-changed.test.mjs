@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import './test-helpers.mjs'; // Clears GIT_DIR.
 
 const scriptPath = path.join(path.dirname(fileURLToPath(import.meta.url)), 'lint-changed.mjs');
 

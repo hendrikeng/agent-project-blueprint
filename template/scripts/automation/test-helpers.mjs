@@ -3,6 +3,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { hookEnv } from './pre-push.mjs';
+
+// A Git hook exports GIT_DIR. Fixture commands that inherit it write to the caller's repository, so no test sees it.
+const keep = hookEnv(process.env);
+for (const key of Object.keys(process.env)) if (!(key in keep)) delete process.env[key];
 
 const moduleDir = path.dirname(fileURLToPath(import.meta.url));
 export const templateRoot = path.resolve(moduleDir, '../..');

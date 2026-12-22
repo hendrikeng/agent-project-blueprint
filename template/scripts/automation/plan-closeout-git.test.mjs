@@ -6,6 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { resolveCloseoutBase, resolveCloseoutBranch, isLocalFeatureIteration, summarizePlanCloseoutDiff, changedFilesFromNameStatus } from './plan-closeout-lib.mjs';
+import './test-helpers.mjs'; // Clears GIT_DIR.
 
 const scripts = path.dirname(fileURLToPath(import.meta.url));
 
