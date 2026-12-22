@@ -29,7 +29,8 @@ The hook refuses direct pushes to an existing `dev` or `main` branch. Merge thro
 The hook also refuses to delete `dev` or `main`. The first push that creates the branch is allowed.
 If hosted CI cannot run, commit first and run `node --run verify:full` on that commit. Then set `ALLOW_PROTECTED_PUSH=1` for the fast-forward push.
 When `verify:full` passes, it records the commit in `verify-full/` in the common Git directory. Local or untracked changes prevent the record.
-The hook refuses the push without this record. Later commits keep the record valid only if they change Markdown files in `docs/exec-plans/`, `docs/future/`, or `docs/generated/`. Thus you can add plan evidence after the gate.
+A partial run records nothing: `--dry-run`, `--skip-fast`, or a variable from `NARROWING_ENV` in `scripts/automation/verify-full.mjs`.
+The hook refuses the push without this record. Later commits keep the record valid only if they change Markdown files in `docs/exec-plans/`, `docs/future/`, or `docs/generated/`. Thus you can add plan evidence after the gate. Run `verify:fast` after such a change, because it checks these files.
 The hook also runs format, lint, and typecheck against the remote tip of the branch. Check out the pushed commit without local changes: otherwise the hook refuses the push.
 It allows only a fast-forward of the fetched branch, and it writes the push to its log.
 If you push the checked-out feature branch, the hook runs two checks:

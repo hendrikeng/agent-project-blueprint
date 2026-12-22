@@ -28,8 +28,8 @@ test('pre-push reads pushed branches from Git and ignores deletions and tags', (
 // Runs the real verify:full in the fixture. The stubbed checks pass, so it records HEAD when the tree is clean.
 function recordGate(root, args = [], env = {}) {
   const result = spawnSync('node', ['scripts/automation/verify-full.mjs', ...args], { cwd: root, encoding: 'utf8',
-    // CI sets this variable for jobs that leave gates to other jobs. Such a run records nothing.
-    env: { ...hookEnv(process.env), PROJECT_GATES_IN_JOBS: '', ...env } });
+    // CI and the caller can set variables that narrow the gate. Such a run records nothing.
+    env: { ...Object.fromEntries(Object.entries(hookEnv(process.env)).filter(([key]) => !/^(?:VERIFY_|PLAN_CLOSEOUT_|PROJECT_GATES_)/.test(key))), ...env } });
   assert.equal(result.status, 0, result.stderr);
   return result.stdout;
 }
@@ -229,9 +229,11 @@ test('a gated push needs a verify:full pass of the same code: only later plan Ma
 
   await commit('src/a.ts', '1');
   assert.doesNotMatch(recordGate(root, ['--skip-fast']), /recorded/);
-  assert.doesNotMatch(recordGate(root, [], { PROJECT_GATES_IN_JOBS: 'build' }), /recorded/);
+  for (const name of ['PROJECT_GATES_IN_JOBS', 'VERIFY_FAST_SKIP_CLOSEOUT'])
+    assert.match(recordGate(root, [], { [name]: '1' }), new RegExp(`did not record the pass: ${name}`));
   assert.equal(push(), 1, 'a partial gate proves nothing');
   await fs.writeFile(path.join(root, 'scratch.ts'), 'untracked');
+  git('config', 'status.showUntrackedFiles', 'no');
   assert.match(recordGate(root), /did not record/);
   await fs.rm(path.join(root, 'scratch.ts'));
   assert.equal(push(), 1, 'a gate over an untracked file proves nothing');

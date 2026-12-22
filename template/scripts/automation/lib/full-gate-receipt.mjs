@@ -10,7 +10,8 @@ const receiptPath = (sha) => path.join(git('rev-parse', '--path-format=absolute'
 // The gate reads the working tree, so it proves HEAD only without local changes. Returns '' when it proves no commit.
 export function provableHead() {
   try {
-    return git('status', '--porcelain') ? '' : git('rev-parse', 'HEAD');
+    // Explicit options, because the user's Git settings can hide untracked files and submodule changes.
+    return git('status', '--porcelain', '--untracked-files=all', '--ignore-submodules=none') ? '' : git('rev-parse', 'HEAD');
   } catch {
     return '';
   }
