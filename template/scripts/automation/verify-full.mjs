@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
+import { provableHead, recordFullGate } from './lib/full-gate-receipt.mjs';
 
 function parseArgs(argv) {
   const options = {};
@@ -59,6 +60,9 @@ async function main() {
     'node ./scripts/automation/check-project-gates.mjs --profile full --run'
   ];
 
+  // A run that leaves checks to other CI jobs proves no commit on its own.
+  const partial = dryRun || skipFast || Boolean(process.env.PROJECT_GATES_IN_JOBS);
+  const head = partial ? '' : provableHead();
   console.log(`[verify-full] running ${commands.length} command(s).`);
   for (const command of commands) {
     const execution = runCommand(command, dryRun);
@@ -68,6 +72,13 @@ async function main() {
   }
 
   console.log('[verify-full] passed.');
+  if (partial) return;
+  if (head && provableHead() === head) {
+    recordFullGate(head);
+    console.log(`[verify-full] recorded the pass for ${head}.`);
+  } else {
+    console.log('[verify-full] did not record the pass: the gate needs one commit without local or untracked changes from start to end.');
+  }
 }
 
 main().catch((error) => {

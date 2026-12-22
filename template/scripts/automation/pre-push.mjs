@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import { hasFullGate } from './lib/full-gate-receipt.mjs';
 
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 const isAncestor = (ancestor, sha) => spawnSync('git', ['merge-base', '--is-ancestor', ancestor, sha]).status === 0;
@@ -87,6 +88,7 @@ function check(push, head, logPath, remote, allowed = false) {
   // The checks read the working tree, so they prove only the checked-out commit without local changes.
   else if (sha !== head) result = 'skipped: not checked out';
   else if (git('status', '--porcelain', '--untracked-files=no')) result = 'skipped: uncommitted changes';
+  else if (allowed && !hasFullGate(sha)) result = 'fail: no verify:full pass is recorded for this commit';
   else {
     const env = { ...hookEnv(process.env), LINT_CHANGED_TRACKED_ONLY: '1' };
     // A gated push to dev or main is checked against the remote tip that it fast-forwards: exactly what the branch receives.
@@ -99,7 +101,10 @@ function check(push, head, logPath, remote, allowed = false) {
     else delete env.PRE_PUSH_FAST;
     const failed = selected.checks.find(([command, ...args]) => {
       console.error(`[pre-push] ${command} ${args.join(' ')}`);
-      return spawnSync(command, args, { env, stdio: ['ignore', 'inherit', 'inherit'] }).status !== 0;
+      // The fast changed-file check takes seconds, but its wait for an agent-heavy slot took up to 30 minutes.
+      // With type-aware rules it can use more than 3 GB, so whole-program and gated pushes keep the slot.
+      const checkEnv = base && selected.fast && args[0].endsWith('/lint-changed.mjs') ? { ...env, AGENT_HEAVY: '0' } : env;
+      return spawnSync(command, args, { env: checkEnv, stdio: ['ignore', 'inherit', 'inherit'] }).status !== 0;
     });
     // A fast push logs `pass (fast)`: CI, not the hook, runs the typecheck and the type-aware rules.
     result = failed ? `fail: ${failed[1]}` : selected.fast ? 'pass (fast)' : 'pass';

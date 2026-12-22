@@ -16,6 +16,8 @@ Use `docs/PLANS.md` when the work needs a plan.
 Run node --run verify:fast for repository consistency and node --run verify:full at delivery boundaries.
 verify:full includes verify:fast. Do not run verify:fast again before verify:full.
 If `agent-heavy` is on `PATH`, each project gate, the changed-file lint, and the harness test suite run in one `agent-heavy` slot.
+In fast mode, the changed-file lint of a push takes no slot, because the wait can be much longer than the check.
+A push that also runs type-aware rules keeps its slot, because that lint can use several gigabytes of memory.
 This limits the heavy checks that run at the same time on one machine. CI and `AGENT_HEAVY=0` run the commands directly.
 Do not claim an agent behavioral pass from structural checks or refreshed reports.
 
@@ -25,8 +27,10 @@ In that case, call `scripts/automation/pre-push.mjs` from your pre-push hook.
 The `pre-push` hook stops the push when a check fails. The target time is less than 9 seconds.
 The hook refuses direct pushes to an existing `dev` or `main` branch. Merge through a pull request.
 The hook also refuses to delete `dev` or `main`. The first push that creates the branch is allowed.
-If hosted CI cannot run, run the full gate on the exact commit first. Then set `ALLOW_PROTECTED_PUSH=1` for the fast-forward push.
-The hook still runs format, lint, and typecheck against the remote tip of the branch, but not the full gate. Check out the pushed commit without local changes: otherwise the hook refuses the push.
+If hosted CI cannot run, commit first and run `node --run verify:full` on that commit. Then set `ALLOW_PROTECTED_PUSH=1` for the fast-forward push.
+When `verify:full` passes, it records the commit in `verify-full/` in the common Git directory. Local or untracked changes prevent the record.
+The hook refuses the push without this record. Later commits keep the record valid only if they change Markdown files in `docs/exec-plans/`, `docs/future/`, or `docs/generated/`. Thus you can add plan evidence after the gate.
+The hook also runs format, lint, and typecheck against the remote tip of the branch. Check out the pushed commit without local changes: otherwise the hook refuses the push.
 It allows only a fast-forward of the fetched branch, and it writes the push to its log.
 If you push the checked-out feature branch, the hook runs two checks:
 
