@@ -1,5 +1,13 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
+import { provableHead, recordFullGate } from './lib/full-gate-receipt.mjs';
+
+// Each variable moves checks to other CI jobs, limits a check, or replaces its comparison base.
+// Add the variables that narrow this project's own gates.
+const NARROWING_ENV = [
+  'GITHUB_ACTIONS', 'GITHUB_BASE_REF', 'PROJECT_GATES_IN_JOBS', 'VERIFY_FAST_FILES', 'VERIFY_FAST_SKIP_CLOSEOUT', 'VERIFY_LINT_BASE',
+  'VERIFY_PATH_POLICY_BASE', 'VERIFY_PLAN_ID', 'PLAN_CLOSEOUT_BASE_REF', 'PLAN_CLOSEOUT_BRANCH_NAME'
+];
 
 function parseArgs(argv) {
   const options = {};
@@ -59,6 +67,10 @@ async function main() {
     'node ./scripts/automation/check-project-gates.mjs --profile full --run'
   ];
 
+  // A partial run proves no commit on its own.
+  const narrowed = NARROWING_ENV.filter((name) => process.env[name]);
+  const partial = dryRun || skipFast || narrowed.length > 0;
+  const head = partial ? '' : provableHead();
   console.log(`[verify-full] running ${commands.length} command(s).`);
   for (const command of commands) {
     const execution = runCommand(command, dryRun);
@@ -68,6 +80,16 @@ async function main() {
   }
 
   console.log('[verify-full] passed.');
+  if (partial) {
+    if (narrowed.length > 0) console.log(`[verify-full] did not record the pass: ${narrowed.join(', ')} can narrow the gate.`);
+    return;
+  }
+  if (head && provableHead() === head) {
+    recordFullGate(head);
+    console.log(`[verify-full] recorded the pass for ${head}.`);
+  } else {
+    console.log('[verify-full] did not record the pass: the gate needs one commit without local or untracked changes from start to end.');
+  }
 }
 
 main().catch((error) => {

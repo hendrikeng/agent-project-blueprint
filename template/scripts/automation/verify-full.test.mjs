@@ -46,18 +46,20 @@ test('verify-full runs every remaining check and propagates child failures', asy
     `);
   }
   const script = path.join(rootDir, 'scripts/automation/verify-full.mjs');
+  // A narrowed run records nothing, so a GIT_DIR of the caller cannot get a record for these stubs.
+  const env = { PROJECT_GATES_IN_JOBS: 'stub' };
   for (const skipFast of [false, true]) {
     const args = skipFast ? ['--skip-fast'] : [];
     const expected = skipFast ? checks.slice(1) : checks;
-    const result = runNode(script, args, rootDir, { FAIL_CHECK: '' });
+    const result = runNode(script, args, rootDir, { ...env, FAIL_CHECK: '' });
     assert.equal(result.status, 0, String(result.stderr));
     assert.deepEqual(String(result.stdout).split('\n').filter((line) => line.startsWith('CHECK ')),
       expected.map((check) => `CHECK ${check} ${check === checks.at(-1) ? '--profile full --run' : ''}`));
-    const failed = runNode(script, args, rootDir, { FAIL_CHECK: expected[0] });
+    const failed = runNode(script, args, rootDir, { ...env, FAIL_CHECK: expected[0] });
     assert.equal(failed.status, 7, String(failed.stderr));
     assert.doesNotMatch(String(failed.stdout), /CHECK scripts\/architecture\/check-dependencies/);
     assert.doesNotMatch(String(failed.stdout), /\[verify-full\] passed/);
-    const projectFailure = runNode(script, args, rootDir, { FAIL_CHECK: checks.at(-1) });
+    const projectFailure = runNode(script, args, rootDir, { ...env, FAIL_CHECK: checks.at(-1) });
     assert.equal(projectFailure.status, 7, String(projectFailure.stderr));
     assert.doesNotMatch(String(projectFailure.stdout), /\[verify-full\] passed/);
   }
