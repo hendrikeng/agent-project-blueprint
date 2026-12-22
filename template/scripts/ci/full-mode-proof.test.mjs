@@ -5,6 +5,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { fullModeProblems, lightModeEnv, lightModeTests, runFullMode } from './full-mode-proof.mjs';
+import '../automation/test-helpers.mjs'; // Clears GIT_DIR.
 
 const tests = [{ file: 'tests/load.test.mjs', name: 'holds the lock under load' }, { file: 'tests/sweep.test.mjs', name: 'reverses each value' }];
 const files = { 'holds the lock under load': 'tests/load.test.mjs', 'reverses each value': 'tests/sweep.test.mjs' };
