@@ -38,7 +38,13 @@ CI minutes cost money. Each PR and each push to a ready PR starts a CI run.
 - Run focused local checks before each push. Batch fixes into one push.
 - When the work is complete, mark the PR ready once. This runs the fast tier.
 - When the PR is final, add the `ci:full` label once. This runs the heavy tier. A new push removes the label.
-- Merge only with `gh pr checks <number> && gh pr merge <number> --squash --match-head-commit <sha>`, where `<sha>` has a green `Full Gate`. The first command stops the merge when a check failed or still runs.
+- Merge only with the command below, where `<sha>` has a green `Full Gate`. It stops when a check failed, still runs, or was cancelled, and when every check was skipped. The exit code of `gh pr checks` alone is not enough: it is 0 for cancelled checks.
+
+  ```sh
+  test "$(gh pr checks <number> --json bucket --jq 'map(.bucket) | any(. == "pass") and all(. == "pass" or . == "skipping")')" = true &&
+    gh pr merge <number> --squash --match-head-commit <sha>
+  ```
+
 - Never merge over a red, pending, or skipped required check. Rerun a failed job only after you find the cause.
 
 ## CI Budget Defaults
