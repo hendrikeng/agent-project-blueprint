@@ -29,7 +29,7 @@ test('pre-push reads pushed branches from Git and ignores deletions and tags', (
 function recordGate(root, args = [], env = {}) {
   const result = spawnSync('node', ['scripts/automation/verify-full.mjs', ...args], { cwd: root, encoding: 'utf8',
     // CI and the caller can set variables that narrow the gate. Such a run records nothing.
-    env: { ...Object.fromEntries(Object.entries(hookEnv(process.env)).filter(([key]) => !/^(?:VERIFY_|PLAN_CLOSEOUT_|PROJECT_GATES_)/.test(key))), ...env } });
+    env: { ...Object.fromEntries(Object.entries(hookEnv(process.env)).filter(([key]) => !/^(?:GITHUB_|VERIFY_|PLAN_CLOSEOUT_|PROJECT_GATES_)/.test(key))), ...env } });
   assert.equal(result.status, 0, result.stderr);
   return result.stdout;
 }

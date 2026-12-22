@@ -27,6 +27,6 @@ export function recordFullGate(sha) {
 export function hasFullGate(sha) {
   return git('rev-list', '--max-count=50', sha).split('\n')
     .filter((proven) => fs.existsSync(receiptPath(proven)))
-    .some((proven) => git('diff', '--name-only', '--no-renames', '-z', proven, sha).split('\0').filter(Boolean)
+    .some((proven) => git('diff', '--name-only', '--no-renames', '--ignore-submodules=none', '-z', proven, sha).split('\0').filter(Boolean)
       .every((file) => /^docs\/(?:exec-plans|future|generated)\/.*\.md$/.test(file)));
 }
