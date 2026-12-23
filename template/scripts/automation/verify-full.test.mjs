@@ -63,4 +63,6 @@ test('verify-full runs every remaining check and propagates child failures', asy
     assert.equal(projectFailure.status, 7, String(projectFailure.stderr));
     assert.doesNotMatch(String(projectFailure.stdout), /\[verify-full\] passed/);
   }
+  const elsewhere = runNode(script, [], rootDir, { PROJECT_GATES_IN_JOBS: '', GIT_DIR: path.join(rootDir, '.git'), FAIL_CHECK: '' });
+  assert.match(String(elsewhere.stdout), /did not record the pass: .*GIT_DIR/);
 });

@@ -28,8 +28,9 @@ export const protectedBranches = ['dev', 'main'];
 export const featureBranch = (branch) => Boolean(branch) && !['HEAD', ...protectedBranches].includes(branch) && !branch.startsWith('release/');
 
 // Git exports these variables to hooks, also for `git -c` settings. Tests that create their own repositories must not see them.
+// The GITHUB_ variables of a caller would select the CI behavior of a check.
 export const hookEnv = (env) => Object.fromEntries(Object.entries(env).filter(([key]) =>
-  !/^GIT_(?:DIR|WORK_TREE|INDEX_FILE|COMMON_DIR|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|PREFIX|QUARANTINE_PATH|CONFIG_PARAMETERS|CONFIG_COUNT|CONFIG_KEY_\d+|CONFIG_VALUE_\d+)$/.test(key)));
+  !/^GITHUB_(?:ACTIONS|BASE_REF)$|^GIT_(?:DIR|WORK_TREE|INDEX_FILE|COMMON_DIR|OBJECT_DIRECTORY|ALTERNATE_OBJECT_DIRECTORIES|PREFIX|QUARANTINE_PATH|CONFIG_PARAMETERS|CONFIG_COUNT|CONFIG_KEY_\d+|CONFIG_VALUE_\d+)$/.test(key)));
 
 export const checks = [
   ['node', './scripts/automation/lint-changed.mjs'],
