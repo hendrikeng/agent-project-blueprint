@@ -34,6 +34,23 @@ After you add selection, hide a real change from the selection on purpose, and m
 
 The pre-push hook runs format, lint, and typecheck on the changed files. See [Daily Workflow](LITE_QUICKSTART.md).
 
+## Slow Local Full Gate
+
+If the database tests take most of the time of `verify:full`, run them as shards at the same time on one machine:
+
+1. Give each shard its own database. Create the databases from one migrated template.
+2. Use a disposable PostgreSQL server that runs with `-c fsync=off`. With `fsync` on and several shards, one `DROP DATABASE` took up to 38 seconds, so test hooks reached their time limit. Use one shard on such a server. Never turn `fsync` off on a server that holds data to keep.
+3. Make the run fail if a test file did not run exactly once.
+4. Stop at the number of shards where the longest test file sets the time. More shards then save nothing.
+5. Drop the databases at the end, also after a failure or a signal.
+
+On one project, 3 shards took 642 seconds. The same tests took 1,580 seconds without shards (measured on 2026-12-22).
+
+With `isolate: false`, a library can also leave state in the shared worker. For example, Storybook brings its own copy of `user-event`, and its document listeners broke typing in later test files.
+A failing order can pass when you replay its seed, because the seed does not fix which files share a worker. To find the cause, run the suspected files in order with one worker.
+
+## Starter Configuration
+
 Starter configuration for a TypeScript project:
 
 - `.oxlintrc.json`: `{ "categories": { "correctness": "error", "suspicious": "error", "perf": "error" } }`. Turn on more rules when the project is clean.

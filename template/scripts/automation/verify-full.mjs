@@ -3,10 +3,12 @@ import { spawnSync } from 'node:child_process';
 import { provableHead, recordFullGate } from './lib/full-gate-receipt.mjs';
 
 // Each variable moves checks to other CI jobs, limits a check, or replaces its comparison base.
+// The GIT_ variables can make Git report another checkout than the files that the gate reads.
 // Add the variables that narrow this project's own gates.
 const NARROWING_ENV = [
   'GITHUB_ACTIONS', 'GITHUB_BASE_REF', 'PROJECT_GATES_IN_JOBS', 'VERIFY_FAST_FILES', 'VERIFY_FAST_SKIP_CLOSEOUT', 'VERIFY_LINT_BASE',
-  'VERIFY_PATH_POLICY_BASE', 'VERIFY_PLAN_ID', 'PLAN_CLOSEOUT_BASE_REF', 'PLAN_CLOSEOUT_BRANCH_NAME'
+  'VERIFY_PATH_POLICY_BASE', 'VERIFY_PLAN_ID', 'PLAN_CLOSEOUT_BASE_REF', 'PLAN_CLOSEOUT_BRANCH_NAME',
+  'GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_COMMON_DIR'
 ];
 
 function parseArgs(argv) {

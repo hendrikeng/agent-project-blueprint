@@ -122,9 +122,9 @@ test('pre-push blocks a failed check on the checked-out feature branch and logs 
   ], 'only the gated escape checks and logs a dev push');
 });
 
-test('pre-push checks do not inherit Git variables of the hook, also not git -c settings', () => {
+test('pre-push checks do not inherit Git variables of the hook, git -c settings, or a CI mode', () => {
   const env = hookEnv({ PATH: '/bin', GIT_DIR: '.git', GIT_CONFIG_PARAMETERS: "'core.hooksPath'='x'", GIT_CONFIG_COUNT: '1',
-    GIT_CONFIG_KEY_0: 'user.name', GIT_CONFIG_VALUE_0: 't', GIT_AUTHOR_NAME: 'kept' });
+    GIT_CONFIG_KEY_0: 'user.name', GIT_CONFIG_VALUE_0: 't', GIT_AUTHOR_NAME: 'kept', GITHUB_ACTIONS: 'true', GITHUB_BASE_REF: 'main' });
   assert.deepEqual(env, { PATH: '/bin', GIT_AUTHOR_NAME: 'kept' });
 });
 

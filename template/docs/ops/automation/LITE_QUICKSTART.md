@@ -19,6 +19,7 @@ If `agent-heavy` is on `PATH`, each project gate, the changed-file lint, and the
 In fast mode, the changed-file lint of a push takes no slot, because the wait can be much longer than the check.
 A push that also runs type-aware rules keeps its slot, because that lint can use several gigabytes of memory.
 This limits the heavy checks that run at the same time on one machine. CI and `AGENT_HEAVY=0` run the commands directly.
+On a busy machine, run `agent-heavy -- node --run verify:full`. The whole gate then waits for one slot once, instead of once for each project gate.
 Do not claim an agent behavioral pass from structural checks or refreshed reports.
 
 The package `prepare` script runs `scripts/automation/install-hooks.mjs`. It sets `core.hooksPath` to `.githooks`.
