@@ -12,8 +12,8 @@ The defaults below keep each part of a job inside a budget. Each budget is a `ti
 
 | Part | Default | Budget |
 | --- | --- | --- |
-| Wait | GitHub's standard runner (`ubuntu-latest`) for every job, or the label in `CI_RUNNER`. `concurrency` with `cancel-in-progress`. | Less than 10 seconds |
-| Setup | Blobless clone (`filter: blob:none`), not a shallow clone. `.github/actions/setup` restores `node_modules`. `ci-cache.yml` seeds the cache on `dev` and `main`. | Less than 30 seconds |
+| Wait | GitHub's standard runner (`ubuntu-latest`), or the label in `CI_RUNNER`. Jobs that deploy or release always use `ubuntu-latest`. `concurrency` with `cancel-in-progress`. | Less than 10 seconds |
+| Setup | Blobless clone (`filter: blob:none`), not a shallow clone. `.github/actions/setup` restores `node_modules`. `ci-cache.yml` seeds the cache on `dev` and `main`, and a weekly run keeps the cache of the default branch. | Less than 30 seconds |
 | Install and scripts | pnpm installs packages with `minimumReleaseAge`, `strictPeerDependencies`, and `engineStrict` in `pnpm-workspace.yaml`. Workflows run scripts with `node --run`. | Part of setup |
 | Format and lint | oxlint, and `bun fmt` or oxfmt. Python: Ruff. | Less than 5 seconds |
 | Typecheck | `bun check`, or `tsc` from TypeScript 7. `vue-tsc` for `.vue` files. | Less than 5 seconds |
@@ -26,16 +26,31 @@ Move migration checks and the tests of other applications out of the slowest job
 
 ## Runner Choice
 
-Each job runs on `${{ vars.CI_RUNNER || 'ubuntu-latest' }}`. Without the variable, this is GitHub's standard machine, which works in every repository.
+Each job that does not deploy or release runs on `${{ vars.CI_RUNNER || 'ubuntu-latest' }}`. Without the variable, this is GitHub's standard machine, which works in every repository.
 To use another provider, the owner sets the repository variable `CI_RUNNER`:
 
 1. Make sure that the provider is installed for the account that owns the repository.
 2. Set `CI_RUNNER` to exactly one label of that provider. A list of labels does not work. Select a machine with 2 vCPUs, because the time budgets assume this size.
 3. After each change of the variable, start one run and make sure that it gets a machine within a minute. If it does not, cancel the run and delete the variable. A job with a wrong label waits up to 24 hours and then ends as cancelled.
 
+A job that deploys or releases always runs on `ubuntu-latest`, for example the job in `release-tag.yml`. Do not use `CI_RUNNER` in such a job.
+These jobs publish, or they can read deployment secrets, so a change of the variable must not move them to another provider.
+If you add a deployment job, give it the fixed label too.
+The jobs in `pr-draft.yml` and `ci-full-label.yml` follow `CI_RUNNER` and get a GitHub token with write access, so the owner must trust the provider of that label with this token.
+
 Private repositories have a limited number of free minutes on GitHub's machines.
 If hosted CI cannot run, for example because these minutes are used up, the local full gate replaces it. See [Daily Workflow](LITE_QUICKSTART.md).
 The local gate does not replace a check that ran and failed.
+
+## Weekly Cache Run
+
+GitHub removes a cache that no run reads for 7 days. Thus `ci-cache.yml` also runs once a week, on Monday at 04:23 UTC.
+The run reads the cache of the default branch. If GitHub removed that cache, the run installs the dependencies and saves the cache again.
+
+GitHub starts a schedule only on the default branch, but all branches can read the cache of that branch.
+Thus pull requests into `dev` get a cache whether `dev` or `main` is the default branch.
+If `main` is the default branch and the lockfile on `dev` is different, a pull request into `dev` can get the older cache from `main`. The install then adds the missing packages.
+The next push to `dev` that changes the dependencies saves an exact cache for `dev` again.
 
 ## Runtime And Tools
 

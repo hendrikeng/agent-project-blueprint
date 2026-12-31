@@ -28,6 +28,7 @@ env:
 # Runners: GitHub's standard machine by default. To use another provider, set the repository variable CI_RUNNER to exactly
 # one label of a provider that is installed for this account. After each change, check that one run gets a machine within
 # a minute: a job with a wrong label waits up to 24 hours. The time budgets assume 2 vCPUs. Do not use larger runners.
+# A job that deploys or releases does not use CI_RUNNER. It always runs on ubuntu-latest.
 # Cost rule: billed minutes per run must not increase. Each job pays its own setup and a rounded minute, so short gates
 # share a job. Each timeout-minutes value is a time budget: a slower job fails. Find the cause; do not raise the budget.
 

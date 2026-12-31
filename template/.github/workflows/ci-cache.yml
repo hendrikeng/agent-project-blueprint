@@ -1,8 +1,11 @@
 name: ci-cache
 
 # Seeds the node_modules cache on the integration branches. Pull requests can restore caches
-# from their base branch only, so this run gives more than 95% of pull request runs a cache hit.
+# from their base branch and the default branch, not from other pull requests, so this run gives more than 95% of pull request runs a cache hit.
 # It installs dependencies and runs no checks.
+# GitHub removes a cache that no run reads for 7 days. The weekly run reads the cache of the default branch, or saves it again.
+# A schedule runs only on the default branch. All branches can read that cache, so it also helps pull requests into dev
+# when main is the default branch.
 on:
   push:
     branches: [dev, main]
@@ -11,6 +14,8 @@ on:
       - "{{PACKAGE_MANAGER_LOCKFILE}}"
       - .github/actions/setup/**
       - .github/workflows/ci-cache.yml
+  schedule:
+    - cron: '23 4 * * 1'
   workflow_dispatch:
 
 permissions:
