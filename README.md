@@ -63,7 +63,7 @@ The blueprint has no dependencies, so its CI runs scripts with `node --run` and 
 Dependabot (`.github/dependabot.yml`) updates the action pins of the root CI and of the starter workflows in `template/` once a month, in one grouped pull request for each ecosystem.
 Adopted projects own their workflows, so they do not get these updates automatically.
 Starter CI uses the [CI speed defaults](template/docs/ops/automation/CI_SPEED.md): GitHub's standard runners, a blobless clone, a seeded `node_modules` cache, pnpm with supply-chain settings, oxlint, `bun fmt` and `bun check` as first candidates for format and typecheck, parallel build and test jobs at a flat billed-minute cost, affected tests on PRs, and time budgets.
-To use another runner provider, set the repository variable `CI_RUNNER` to one label of a provider that is installed for the account. Read [Runner Choice](template/docs/ops/automation/CI_SPEED.md#runner-choice) first.
+To use another runner provider, set the repository variable `CI_RUNNER` to one label of a provider that is installed for the account. Jobs that deploy or release ignore this variable and always run on `ubuntu-latest`. Read [Runner Choice](template/docs/ops/automation/CI_SPEED.md#runner-choice) first.
 
 ## Start Here
 
@@ -154,8 +154,10 @@ The script fragment is bootstrap-only. An update does not merge its new commands
    Merge the generated index contract in `docs/generated/README.md`. Regenerate `AGENT-RUNTIME-CONTEXT.md` instead of copying its template output.
 8. Review `docs/governance/policy-manifest.json` and `docs/governance/project-gates.json` against local validation and authority boundaries.
    Merge scoped verification into `.github/workflows/**` and `scripts/ci/**`. Harness sync preserves these project-owned files.
-   If a workflow still has a fixed runner label, replace it with the `runs-on` expression from the updated templates.
+   If a job that does not deploy or release still has a fixed runner label, replace the label with the `runs-on` expression from the updated templates.
    If the owner wants to keep the provider of that label, set the `CI_RUNNER` variable to the label before you merge the change.
+   Set `runs-on: ubuntu-latest` in each job that deploys or releases, including the job in `release-tag.yml`. These jobs publish, or they can read deployment secrets.
+   Merge the weekly `schedule` of `ci-cache.yml`. It keeps the dependency cache of the default branch.
 9. Replace retired `nx_dep_constraints` and `required_project_tags` checks in `docs/governance/architecture-rules.json` with checks for the actual stack.
    If no boundaries apply, record an empty `checks` array and a concrete `rationale`. This reports “not enforced.”
 10. Merge `runtime` into `docs/agent-hardening/evals.config.json`: `provider`, `model`, `runtimeVersion`, `promptVersion`, and `toolConfigVersion` from the approved packet.

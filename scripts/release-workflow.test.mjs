@@ -33,15 +33,22 @@ test('starter workflows pin external actions and avoid implicit package-manager 
   }
 });
 
-test('every starter job runs on the owner-selected runner with a default that works everywhere', () => {
+test('starter jobs run on the owner-selected runner, and jobs that deploy or release stay on the GitHub runner', () => {
   // A label of a provider that is not installed waits up to 24 hours, so no starter workflow can name one.
   const files = globSync('**/*.{yml,yaml}', { cwd: new URL('../template/.github/workflows/', import.meta.url) });
   assert.ok(files.length > 0);
   for (const file of files) {
     const content = readFileSync(new URL(`../template/.github/workflows/${file}`, import.meta.url), 'utf8');
-    const runners = [...content.matchAll(/^[ \t]*runs-on:[ \t]*(.*)$/gm)].map(match => match[1]);
-    assert.ok(runners.length > 0, file);
-    for (const runner of runners) assert.equal(runner, "${{ vars.CI_RUNNER || 'ubuntu-latest' }}", file);
+    const [head, body] = content.replace(/^[ \t]*#.*\n/gm, '').split(/^jobs:\n/m);
+    const jobs = body.split(/^(?=  [\w-]+:[ \t]*$)/m).filter(job => job.trim());
+    assert.ok(jobs.length > 0, file);
+    for (const job of jobs) {
+      const name = `${file}: ${job.split(':')[0].trim()}`;
+      // CI_RUNNER must not move a job that can publish, or that holds secrets, to another provider.
+      const releases = /\bsecrets\b|^[ \t]*environment:|\bgit push\b|\bgh release create\b|id-token: write/m.test(head + job);
+      assert.deepEqual([...job.matchAll(/^ {4}runs-on:[ \t]*(.*)$/gm)].map(match => match[1]),
+        [releases ? 'ubuntu-latest' : "${{ vars.CI_RUNNER || 'ubuntu-latest' }}"], name);
+    }
   }
 });
 
