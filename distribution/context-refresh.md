@@ -27,16 +27,16 @@ Plan and evidence requirements added paperwork to small fixes.
 Date refreshes could conceal stale facts. Existing project-owned docs were preserved during updates, but upstream guidance changes were hard to notice.
 Ordinary software checks required completed agent evaluations even though the blueprint supplied no agent runner.
 
-Read-only inspection of the supplied Tracn projects showed the accumulation pattern:
+Read-only inspection of two adopted projects showed the accumulation pattern:
 
-| Project | Markdown files under docs | CURRENT-STATE bytes | CURRENT-STATE lines |
+| Project | Markdown files under docs | CURRENT-STATE size | CURRENT-STATE lines |
 | --- | ---: | ---: | ---: |
-| tracn-web | 670 | 126,215 | 371 |
-| tracn-api | 940 | 132,069 | 564 |
+| Project A | about 700 | about 125 KB | about 400 |
+| Project B | about 950 | about 130 KB | about 550 |
 
 Several domain docs were also tens of thousands of bytes. Long single lines made line counts misleading.
 These are evidence for a migration need, not a determination that every historical document should be deleted.
-Neither Tracn repository was changed.
+Neither project was changed.
 
 ## Modern Model Guidance
 
@@ -649,4 +649,4 @@ The two adviser wording findings are corrected. No product-runtime behavior chan
 Node 24.21.0 golden adoption passed after those corrections, including all 142 installed harness tests and application 4+1 tests.
 The complete explanation inventory matches all 170 repository source paths without duplicates or omissions.
 Diff whitespace checks passed. The original checkout remains clean, and the task worktree remains uncommitted.
-Existing Tracn projects remain unchanged. Real adopted-project trials are the next evidence for agent behavior.
+Existing adopted projects remain unchanged. Real adopted-project trials are the next evidence for agent behavior.
