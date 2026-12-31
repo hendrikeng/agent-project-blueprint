@@ -25,14 +25,16 @@ env:
   # PRs into main, merge groups, and ci-candidate.yml keep the full mode.
   CI_LIGHT_MODE: ${{ (github.event_name == 'pull_request' && github.base_ref != 'main') && 'true' || '' }}
 
-# Runners: Ubicloud standard size for every job (the Ubicloud GitHub App must be installed). Do not use larger runners.
+# Runners: GitHub's standard machine by default. To use another provider, set the repository variable CI_RUNNER to exactly
+# one label of a provider that is installed for this account. After each change, check that one run gets a machine within
+# a minute: a job with a wrong label waits up to 24 hours. The time budgets assume 2 vCPUs. Do not use larger runners.
 # Cost rule: billed minutes per run must not increase. Each job pays its own setup and a rounded minute, so short gates
 # share a job. Each timeout-minutes value is a time budget: a slower job fails. Find the cause; do not raise the budget.
 
 jobs:
   scope:
     name: PR Contract
-    runs-on: ubicloud-standard-2
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 2
     # pr-draft.yml converts these opened and reopened PRs; CI starts again on ready_for_review.
     if: ${{ !(github.event.pull_request.draft || ((github.event.action == 'opened' || github.event.action == 'reopened') && github.event.pull_request.user.type != 'Bot' && !startsWith(github.event.pull_request.head.ref, 'release/') && github.event.pull_request.head.repo.full_name == github.repository)) }}
@@ -68,7 +70,7 @@ jobs:
     needs: scope
     if: >-
       always() && !(github.event_name == 'pull_request' && (github.event.pull_request.draft || ((github.event.action == 'opened' || github.event.action == 'reopened') && github.event.pull_request.user.type != 'Bot' && !startsWith(github.event.pull_request.head.ref, 'release/') && github.event.pull_request.head.repo.full_name == github.repository) || (github.event.action == 'edited' && !github.event.changes.base) || (github.event.action == 'labeled' && github.event.label.name != 'ci:full')))
-    runs-on: ubicloud-standard-2
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     env:
       # Build and unit tests run in parallel jobs below. Full Gate requires their results.
@@ -133,7 +135,7 @@ jobs:
       always() && needs.scope.result == 'success' &&
       contains(fromJSON('["product","broad","harness","full"]'), needs.scope.outputs.scope) &&
       !(github.event_name == 'pull_request' && (github.event.pull_request.draft || ((github.event.action == 'opened' || github.event.action == 'reopened') && github.event.pull_request.user.type != 'Bot' && !startsWith(github.event.pull_request.head.ref, 'release/') && github.event.pull_request.head.repo.full_name == github.repository) || (github.event.action == 'edited' && !github.event.changes.base) || (github.event.action == 'labeled' && github.event.label.name != 'ci:full')))
-    runs-on: ubicloud-standard-2
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       # Blobless clone: the build must not read old file contents, for example through `git diff`.
@@ -160,7 +162,7 @@ jobs:
       always() && needs.scope.result == 'success' &&
       contains(fromJSON('["product","broad","harness","full"]'), needs.scope.outputs.scope) &&
       !(github.event_name == 'pull_request' && (github.event.pull_request.draft || ((github.event.action == 'opened' || github.event.action == 'reopened') && github.event.pull_request.user.type != 'Bot' && !startsWith(github.event.pull_request.head.ref, 'release/') && github.event.pull_request.head.repo.full_name == github.repository) || (github.event.action == 'edited' && !github.event.changes.base) || (github.event.action == 'labeled' && github.event.label.name != 'ci:full')))
-    runs-on: ubicloud-standard-2
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     outputs:
       selection: ${{ steps.tests.outputs.selection }}
@@ -185,7 +187,7 @@ jobs:
     if: >-
       !(github.event_name == 'pull_request' && (github.event.pull_request.draft || ((github.event.action == 'opened' || github.event.action == 'reopened') && github.event.pull_request.user.type != 'Bot' && !startsWith(github.event.pull_request.head.ref, 'release/') && github.event.pull_request.head.repo.full_name == github.repository) || (github.event.action == 'edited' && !github.event.changes.base) || (github.event.action == 'labeled' && github.event.label.name != 'ci:full'))) &&
       ((github.event_name == 'pull_request' && github.base_ref == 'main') || github.event_name == 'merge_group')
-    runs-on: ubicloud-standard-2
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -215,7 +217,7 @@ jobs:
     needs: [scope, fast-gate, release-candidate-gate, project-gate, unit-tests]
     if: >-
       always() && !(github.event_name == 'pull_request' && (github.event.pull_request.draft || ((github.event.action == 'opened' || github.event.action == 'reopened') && github.event.pull_request.user.type != 'Bot' && !startsWith(github.event.pull_request.head.ref, 'release/') && github.event.pull_request.head.repo.full_name == github.repository) || (github.event.action == 'edited' && !github.event.changes.base) || (github.event.action == 'labeled' && github.event.label.name != 'ci:full')))
-    runs-on: ubicloud-standard-2
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 2
     steps:
       - name: Require all selected checks to succeed

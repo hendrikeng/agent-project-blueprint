@@ -13,7 +13,7 @@ jobs:
   remove:
     name: Remove ci:full
     if: contains(github.event.pull_request.labels.*.name, 'ci:full')
-    runs-on: ubicloud-standard-2
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 2
     steps:
       - env:
