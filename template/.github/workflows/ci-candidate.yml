@@ -34,7 +34,7 @@ jobs:
     if: ${{ !inputs.full }}
     # A failed lookup runs Full and must not fail the candidate run.
     continue-on-error: true
-    runs-on: ubicloud-standard-2
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -68,7 +68,7 @@ jobs:
     needs: reuse
     # A skipped or failed lookup runs Full.
     if: ${{ !cancelled() }}
-    runs-on: ubicloud-standard-2
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 40
     steps:
       - name: Validate trusted dispatch

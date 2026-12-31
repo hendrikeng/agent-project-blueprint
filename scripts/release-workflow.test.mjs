@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { globSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -30,6 +30,18 @@ test('starter workflows pin external actions and avoid implicit package-manager 
       assert.deepEqual(permissions.trim().split(/\r?\n/).map(line => line.replace(/[ \t]+#.*$/, '').trim()).filter(Boolean), ['contents: read']);
       assert.doesNotMatch(content, /^[ \t]+permissions:/m);
     }
+  }
+});
+
+test('every starter job runs on the owner-selected runner with a default that works everywhere', () => {
+  // A label of a provider that is not installed waits up to 24 hours, so no starter workflow can name one.
+  const files = globSync('**/*.{yml,yaml}', { cwd: new URL('../template/.github/workflows/', import.meta.url) });
+  assert.ok(files.length > 0);
+  for (const file of files) {
+    const content = readFileSync(new URL(`../template/.github/workflows/${file}`, import.meta.url), 'utf8');
+    const runners = [...content.matchAll(/^[ \t]*runs-on:[ \t]*(.*)$/gm)].map(match => match[1]);
+    assert.ok(runners.length > 0, file);
+    for (const runner of runners) assert.equal(runner, "${{ vars.CI_RUNNER || 'ubuntu-latest' }}", file);
   }
 });
 

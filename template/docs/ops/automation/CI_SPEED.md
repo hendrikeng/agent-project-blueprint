@@ -12,11 +12,11 @@ The defaults below keep each part of a job inside a budget. Each budget is a `ti
 
 | Part | Default | Budget |
 | --- | --- | --- |
-| Wait | Ubicloud runners (`ubicloud-standard-2`) for every job. `concurrency` with `cancel-in-progress`. | Less than 10 seconds |
+| Wait | GitHub's standard runner (`ubuntu-latest`) for every job, or the label in `CI_RUNNER`. `concurrency` with `cancel-in-progress`. | Less than 10 seconds |
 | Setup | Blobless clone (`filter: blob:none`), not a shallow clone. `.github/actions/setup` restores `node_modules`. `ci-cache.yml` seeds the cache on `dev` and `main`. | Less than 30 seconds |
 | Install and scripts | pnpm installs packages with `minimumReleaseAge`, `strictPeerDependencies`, and `engineStrict` in `pnpm-workspace.yaml`. Workflows run scripts with `node --run`. | Part of setup |
-| Format and lint | `bun fmt` (or oxfmt) and oxlint. Python: Ruff. | Less than 5 seconds |
-| Typecheck | `bun check`, or `tsc` from TypeScript 7 without Bun. `vue-tsc` for `.vue` files. | Less than 5 seconds |
+| Format and lint | oxlint, and `bun fmt` or oxfmt. Python: Ruff. | Less than 5 seconds |
+| Typecheck | `bun check`, or `tsc` from TypeScript 7. `vue-tsc` for `.vue` files. | Less than 5 seconds |
 | Tests | Vitest with `isolate: false` and random order. Build the application once for each test process and reuse it across test files. Split shards by recorded test duration. Python: pytest with pytest-xdist and pytest-randomly. | Less than 60 seconds for each shard |
 
 Each job pays its own setup and a rounded billed minute. Thus short gates share a job, and only long gates get their own job.
@@ -24,7 +24,27 @@ Lint and typecheck run in `Fast Gate`. The build and the unit tests run in paral
 `Fast Gate` sets `PROJECT_GATES_IN_JOBS`, so it does not run these two gates again. Full Gate requires both jobs for code scopes.
 Move migration checks and the tests of other applications out of the slowest job only if the billed minutes do not increase.
 
+## Runner Choice
+
+Each job runs on `${{ vars.CI_RUNNER || 'ubuntu-latest' }}`. Without the variable, this is GitHub's standard machine, which works in every repository.
+To use another provider, the owner sets the repository variable `CI_RUNNER`:
+
+1. Make sure that the provider is installed for the account that owns the repository.
+2. Set `CI_RUNNER` to exactly one label of that provider. A list of labels does not work. Select a machine with 2 vCPUs, because the time budgets assume this size.
+3. After each change of the variable, start one run and make sure that it gets a machine within a minute. If it does not, cancel the run and delete the variable. A job with a wrong label waits up to 24 hours and then ends as cancelled.
+
+Private repositories have a limited number of free minutes on GitHub's machines.
+If hosted CI cannot run, for example because these minutes are used up, the local full gate replaces it. See [Daily Workflow](LITE_QUICKSTART.md).
+The local gate does not replace a check that ran and failed.
+
+## Runtime And Tools
+
 New projects use Node 26, the active LTS line. The setup action installs Corepack on Node 26, because Node 25 and later do not include it.
+
+Bun is a good first candidate for format, typecheck, and install, but it is not required. Measure each of the three alone, and keep the current tool where Bun loses a check or saves no time.
+Run tests on the same runtime as production.
+
+## Affected Tests
 
 On PRs outside `main`, `Project unit-tests` runs the `affectedCommand` of the `unit-tests` gate, for example `pnpm test --changed origin/dev`.
 The `ci:full` label, PRs into `main`, and merge groups run the full suite.
@@ -36,29 +56,37 @@ The pre-push hook runs format, lint, and typecheck on the changed files. See [Da
 
 ## Slow Local Full Gate
 
-If the database tests take most of the time of `verify:full`, run them as shards at the same time on one machine:
+If the database tests take most of the time of `verify:full`, first measure five parts separately: the server start, the schema, the seed data, the test body, and the reset between tests. Then select the setup that removes the largest part:
 
-1. Give each shard its own database. Create the databases from one migrated template.
-2. Use a disposable PostgreSQL server that runs with `-c fsync=off`. With `fsync` on and several shards, one `DROP DATABASE` took up to 38 seconds, so test hooks reached their time limit. Use one shard on such a server. Never turn `fsync` off on a server that holds data to keep.
+- If the schema takes less than about one second for each database, do not add a template database. Share the seed data that tests repeat, and run the test files on separate databases.
+- If the schema takes longer, and the tests need commits or their own schema, copy a migrated template database for each shard or file. The harness creates the copies, and the test role keeps its restricted rights. A copy does not include database settings (`ALTER DATABASE ... SET`) or grants on the database itself, so apply them again.
+- If tests change roles or other state of the whole server, give each of these tests its own server. Start it from a copy of a prepared data folder. Stop the prepared server before you copy its folder.
+- Tests of migrations always run the real migrations.
+
+When you run the tests as shards at the same time on one machine, prevent these traps:
+
+1. Give each shard its own database.
+2. Use `-c fsync=off` only on a throwaway server, never on a server that holds data to keep. Do not use it for tests of locks, commit timing, or durability. With `fsync` on and several shards, one `DROP DATABASE` took up to 38 seconds, so test hooks reached their time limit. Use one shard on such a server.
 3. Make the run fail if a test file did not run exactly once.
 4. Stop at the number of shards where the longest test file sets the time. More shards then save nothing.
-5. Drop the databases at the end, also after a failure or a signal.
+5. Drop the databases and stop the throwaway servers at the end, also after a failure or a signal.
 
 On one project, 3 shards took 642 seconds. The same tests took 1,580 seconds without shards (measured on 2026-12-22).
+The `test-audit` skill of the agent toolkit has the full recipe in `references/database-tests.md`.
 
 With `isolate: false`, a library can also leave state in the shared worker. For example, Storybook brings its own copy of `user-event`, and its document listeners broke typing in later test files.
 A failing order can pass when you replay its seed, because the seed does not fix which files share a worker. To find the cause, run the suspected files in order with one worker.
 
 ## Starter Configuration
 
-Starter configuration for a TypeScript project:
+Starter configuration for a TypeScript project that uses Bun for format and typecheck:
 
 - `.oxlintrc.json`: `{ "categories": { "correctness": "error", "suspicious": "error", "perf": "error" } }`. Turn on more rules when the project is clean.
   Some ESLint `recommended` rules are not in these categories. Turn them on by name, for example `no-regex-spaces`, `no-useless-assignment`, and `preserve-caught-error`.
 - `package.json` scripts: `"lint": "oxlint --deny-warnings"`, `"format": "bun fmt"`, `"typecheck": "bun check"`, `"test": "vitest run"`.
 - `bunfig.toml` with a `[fmt]` section, for example from `bun fmt --init`. The changed-file check then uses `bun fmt`.
   CI installs Bun only when `bunfig.toml` exists. Keep the file also if you use only `bun check`.
-- `bun test` is an option for test files that use no Vitest-only APIs and no framework plugins. Measure it against Vitest before you switch.
+- `bun test` runs the tests on Bun. Use it only if production also runs on Bun, and measure it against Vitest before you switch.
 - `vitest.config.ts`: `test: { isolate: false, sequence: { shuffle: true }, testTimeout: 45000 }`. Write the cleanup rules from `AGENTS.md` into each test file.
 
 If `vue-tsc` or a framework cannot use `bun check` or TypeScript 7 yet, keep its checker. Record the measured reason in `docs/governance/project-gates.json`.

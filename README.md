@@ -58,11 +58,12 @@ The [CI adoption guide](template/docs/ops/automation/INTEROP_GITHUB.md#ci-budget
 The [deployment contract](template/docs/deploy/README.md) separates source, tested, landed, and deployment revisions.
 The [completion record](distribution/ci-budget-completion.md) describes the scope and evidence.
 The public blueprint CI runs an OS and Node matrix on GitHub-hosted runners: Linux and macOS, with Node 24.13.1, the latest Node 24, and the latest Node 26.
-These runners are free for a public repository, and Ubicloud has no macOS runners.
+These runners are free for a public repository.
 The blueprint has no dependencies, so its CI runs scripts with `node --run` and needs no package manager.
 Dependabot (`.github/dependabot.yml`) updates the action pins of the root CI and of the starter workflows in `template/` once a month, in one grouped pull request for each ecosystem.
 Adopted projects own their workflows, so they do not get these updates automatically.
-Starter CI uses the [CI speed defaults](template/docs/ops/automation/CI_SPEED.md): Ubicloud runners, a blobless clone, a seeded `node_modules` cache, pnpm with supply-chain settings, `bun fmt`, oxlint, `bun check`, parallel build and test jobs at a flat billed-minute cost, affected tests on PRs, and time budgets.
+Starter CI uses the [CI speed defaults](template/docs/ops/automation/CI_SPEED.md): GitHub's standard runners, a blobless clone, a seeded `node_modules` cache, pnpm with supply-chain settings, oxlint, `bun fmt` and `bun check` as first candidates for format and typecheck, parallel build and test jobs at a flat billed-minute cost, affected tests on PRs, and time budgets.
+To use another runner provider, set the repository variable `CI_RUNNER` to one label of a provider that is installed for the account. Read [Runner Choice](template/docs/ops/automation/CI_SPEED.md#runner-choice) first.
 
 ## Start Here
 
@@ -153,6 +154,8 @@ The script fragment is bootstrap-only. An update does not merge its new commands
    Merge the generated index contract in `docs/generated/README.md`. Regenerate `AGENT-RUNTIME-CONTEXT.md` instead of copying its template output.
 8. Review `docs/governance/policy-manifest.json` and `docs/governance/project-gates.json` against local validation and authority boundaries.
    Merge scoped verification into `.github/workflows/**` and `scripts/ci/**`. Harness sync preserves these project-owned files.
+   If a workflow still has a fixed runner label, replace it with the `runs-on` expression from the updated templates.
+   If the owner wants to keep the provider of that label, set the `CI_RUNNER` variable to the label before you merge the change.
 9. Replace retired `nx_dep_constraints` and `required_project_tags` checks in `docs/governance/architecture-rules.json` with checks for the actual stack.
    If no boundaries apply, record an empty `checks` array and a concrete `rationale`. This reports “not enforced.”
 10. Merge `runtime` into `docs/agent-hardening/evals.config.json`: `provider`, `model`, `runtimeVersion`, `promptVersion`, and `toolConfigVersion` from the approved packet.
